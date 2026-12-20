@@ -2,7 +2,7 @@
 
 require_relative '../types'
 require_relative '../schema'
-require_relative '../core/enhanced_endpoint'
+require_relative '../core/endpoint'
 require_relative 'enhanced_structures'
 
 module RapiTapir
@@ -217,7 +217,7 @@ module RapiTapir
 
       # Build the final endpoint
       def build
-        endpoint = Core::EnhancedEndpoint.new(
+        endpoint = Core::Endpoint.new(
           method: @method,
           path: @path,
           inputs: @inputs,

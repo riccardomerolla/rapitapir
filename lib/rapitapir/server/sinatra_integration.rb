@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require_relative 'enhanced_rack_adapter'
+require_relative 'rack_adapter'
 
 module RapiTapir
   module Server
@@ -9,7 +9,7 @@ module RapiTapir
       def self.included(base)
         base.extend(ClassMethods)
         base.class_eval do
-          @rapitapir_adapter = EnhancedRackAdapter.new
+          @rapitapir_adapter = RackAdapter.new
         end
       end
 
@@ -19,7 +19,7 @@ module RapiTapir
       # within Sinatra applications.
       module ClassMethods
         def rapitapir_adapter
-          @rapitapir_adapter ||= EnhancedRackAdapter.new
+          @rapitapir_adapter ||= RackAdapter.new
         end
 
         # Mount an endpoint in Sinatra

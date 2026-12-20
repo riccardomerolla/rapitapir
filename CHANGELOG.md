@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- 🔱 **Unified the `Endpoint` interface**: `Core::EnhancedEndpoint` is merged into `Core::Endpoint` — one endpoint class carries inputs, outputs, errors, security schemes, custom validators, and OpenAPI emission. `copy_with` now preserves all endpoint state (the old subclass dropped `security_schemes`/`custom_validators` on every chain step)
+- 🔌 **Unified the Rack adapter**: `Server::EnhancedRackAdapter` is merged into `Server::RackAdapter`. The typed validation pipeline (input coercion/validation, typed error responses, content-type and default-status detection, custom error handlers) is the single pipeline; both `register_endpoint(endpoint, handler)` and `mount(endpoint, &block)` remain available
+- 🔢 **Adapters now honour declared response status codes**: an endpoint built with `.ok(...)` responds with its declared 200 instead of the POST default of 201
+- 🧬 **`Core::Input` and `Core::Output` gained `validate(value) → { valid:, errors: }`**, matching the Enhanced* value objects, so the request/response pipeline treats both kinds through one interface
+
+### Removed
+- 🗑️ `Core::EnhancedEndpoint`, `Server::EnhancedRackAdapter`, and the debug-only `spec/server/debug_spec.rb` — the two adapter spec files are merged into `spec/server/rack_adapter_spec.rb`
+
 ## [2.1.0] - 2026-11-22
 
 ### Summary

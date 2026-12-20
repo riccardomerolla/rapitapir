@@ -11,9 +11,7 @@ require_relative 'rapitapir/core/response'
 require_relative 'rapitapir/dsl/endpoint_dsl'
 
 # Enhanced components for Phase 1
-require_relative 'rapitapir/core/enhanced_endpoint'
 require_relative 'rapitapir/dsl/enhanced_endpoint_dsl'
-require_relative 'rapitapir/server/enhanced_rack_adapter'
 require_relative 'rapitapir/server/sinatra_integration'
 require_relative 'rapitapir/dsl/fluent_dsl'
 require_relative 'rapitapir/dsl/http_verbs'

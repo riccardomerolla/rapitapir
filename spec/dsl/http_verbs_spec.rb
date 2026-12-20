@@ -198,7 +198,7 @@ RSpec.describe RapiTapir::DSL::HTTPVerbs do
                            ))
                        .build
 
-        expect(get_endpoint).to be_a(RapiTapir::Core::EnhancedEndpoint)
+        expect(get_endpoint).to be_a(RapiTapir::Core::Endpoint)
         expect(get_endpoint.method).to eq(:get)
         expect(get_endpoint.path).to eq('/users')
         expect(get_endpoint.metadata[:summary]).to eq('Get all users')
@@ -220,7 +220,7 @@ RSpec.describe RapiTapir::DSL::HTTPVerbs do
                                                        }))
                         .build
 
-        expect(post_endpoint).to be_a(RapiTapir::Core::EnhancedEndpoint)
+        expect(post_endpoint).to be_a(RapiTapir::Core::Endpoint)
         expect(post_endpoint.method).to eq(:post)
         expect(post_endpoint.path).to eq('/users')
         expect(post_endpoint.metadata[:summary]).to eq('Create a user')
@@ -241,7 +241,7 @@ RSpec.describe RapiTapir::DSL::HTTPVerbs do
                                                  }))
                        .build
 
-        expect(put_endpoint).to be_a(RapiTapir::Core::EnhancedEndpoint)
+        expect(put_endpoint).to be_a(RapiTapir::Core::Endpoint)
         expect(put_endpoint.method).to eq(:put)
         expect(put_endpoint.path).to eq('/users/:id')
       end
@@ -259,7 +259,7 @@ RSpec.describe RapiTapir::DSL::HTTPVerbs do
                            ))
                        .build
 
-        expect(get_endpoint).to be_a(RapiTapir::Core::EnhancedEndpoint)
+        expect(get_endpoint).to be_a(RapiTapir::Core::Endpoint)
         expect(get_endpoint.method).to eq(:get)
         expect(get_endpoint.path).to eq('/users/search')
       end
@@ -297,7 +297,7 @@ RSpec.describe RapiTapir::DSL::HTTPVerbs do
 
         endpoint = api_class.build_hello_endpoint
 
-        expect(endpoint).to be_a(RapiTapir::Core::EnhancedEndpoint)
+        expect(endpoint).to be_a(RapiTapir::Core::Endpoint)
         expect(endpoint.method).to eq(:get)
         expect(endpoint.path).to eq('/hello')
         expect(endpoint.metadata[:summary]).to eq('Say hello')

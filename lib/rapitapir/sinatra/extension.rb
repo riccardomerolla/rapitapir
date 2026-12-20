@@ -38,7 +38,7 @@ module RapiTapir
         # Register an endpoint with automatic route creation
         def endpoint(definition, &handler)
           endpoint_obj = case definition
-                         when RapiTapir::Core::Endpoint, RapiTapir::Core::EnhancedEndpoint
+                         when RapiTapir::Core::Endpoint
                            definition
                          when Proc
                            definition.call

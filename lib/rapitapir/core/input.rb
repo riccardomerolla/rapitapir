@@ -43,6 +43,15 @@ module RapiTapir
         validate_type_match(value, type)
       end
 
+      # Validate a value, returning a { valid:, errors: } result hash.
+      # Mirrors the result shape of DSL::EnhancedInput#validate so the
+      # request pipeline can treat both input kinds uniformly.
+      def validate(value)
+        return { valid: true, errors: [] } if valid_type?(value)
+
+        { valid: false, errors: ["Invalid type for '#{name}': expected #{type}"] }
+      end
+
       def validate_type_match(value, target_type)
         case target_type
         when :string then value.is_a?(String)

@@ -1,28 +1,27 @@
 # frozen_string_literal: true
 
+require_relative '../types'
+
 module RapiTapir
   module Core
+    # Error raised when an endpoint's request or configuration is invalid
+    class ValidationError < StandardError; end
+
     # Core endpoint definition representing an HTTP API endpoint
     #
     # Encapsulates the definition of an HTTP endpoint including its method, path,
-    # input parameters, output formats, error responses, and metadata.
+    # input parameters, output formats, error responses, security schemes,
+    # custom validators, and metadata.
     #
     # @example Create an endpoint
-    #   endpoint = RapiTapir::Core::Endpoint.new(
-    #     method: :get,
-    #     path: '/users/{id}',
-    #     inputs: [path_param(:id, :integer)],
-    #     outputs: [json_output(user_schema)]
-    #   )
-    #     method: :get,
-    #     path: '/users/{id}',
-    #     inputs: [path_param(:id, :integer)],
-    #     outputs: [json_output(user_schema)]
-    #   )
+    #   endpoint = RapiTapir::Core::Endpoint.get('/users/{id}')
+    #     .in(path_param(:id, :integer))
+    #     .out(json_output(user_schema))
     class Endpoint
       HTTP_METHODS = %i[get post put patch delete options head].freeze
 
-      attr_reader :method, :path, :inputs, :outputs, :errors, :metadata
+      attr_reader :method, :path, :inputs, :outputs, :errors, :metadata,
+                  :security_schemes, :custom_validators
 
       def initialize(**options)
         @method = options[:method]
@@ -31,6 +30,8 @@ module RapiTapir
         @outputs = (options[:outputs] || []).freeze
         @errors = (options[:errors] || []).freeze
         @metadata = (options[:metadata] || {}).freeze
+        @security_schemes = (options[:security_schemes] || []).freeze
+        @custom_validators = (options[:custom_validators] || []).freeze
       end
 
       HTTP_METHODS.each do |http_method|
@@ -134,12 +135,55 @@ module RapiTapir
         metadata[:llm_instruction]
       end
 
+      # Attach an authentication scheme to this endpoint
+      def security_in(auth_scheme)
+        copy_with(
+          inputs: inputs + [auth_scheme],
+          security_schemes: security_schemes + [auth_scheme]
+        )
+      end
+
+      # Attach a custom validator proc run against extracted inputs
+      def validate_request_with(validator)
+        copy_with(custom_validators: custom_validators + [validator])
+      end
+
+      # Type validation helper: validates a value against a type definition
+      def validate_with_type(type, value)
+        return true if type.nil?
+
+        type.validate(value)
+        true
+      rescue Types::CoercionError => e
+        raise ValidationError, "Type validation failed: #{e.message}"
+      end
+
+      # Process extracted request inputs through custom validators and type validation
+      def process_request(extracted_inputs)
+        run_custom_validators(extracted_inputs)
+        validate_input_values(extracted_inputs)
+        extracted_inputs
+      end
+
       # Validate input/output types for a given input/output hash
       # Raises validation errors if invalid, returns true if valid
       def validate!(input_hash = {}, output_hash = {}) # rubocop:disable Naming/PredicateMethod
         validate_inputs!(input_hash)
         validate_outputs!(output_hash) unless output_hash.empty?
+        validate_security_schemes!
+        validate_type_consistency!
         true
+      end
+
+      # Generate an OpenAPI 3.0 operation spec for this endpoint
+      def to_openapi_spec
+        spec = build_base_spec
+        add_parameters_to_spec(spec)
+        add_request_body_to_spec(spec)
+        add_responses_to_spec(spec)
+        add_error_responses_to_spec(spec)
+        add_security_to_spec(spec)
+        spec.compact
       end
 
       def to_h
@@ -162,7 +206,9 @@ module RapiTapir
           inputs: changes.fetch(:inputs, inputs),
           outputs: changes.fetch(:outputs, outputs),
           errors: changes.fetch(:errors, errors),
-          metadata: changes.fetch(:metadata, metadata)
+          metadata: changes.fetch(:metadata, metadata),
+          security_schemes: changes.fetch(:security_schemes, security_schemes),
+          custom_validators: changes.fetch(:custom_validators, custom_validators)
         )
       end
 
@@ -205,6 +251,139 @@ module RapiTapir
             end
           end
         end
+      end
+
+      def validate_security_schemes!
+        security_schemes.each do |scheme|
+          next unless scheme.respond_to?(:options)
+
+          raise ArgumentError, "Unknown authentication type: #{scheme.options[:auth_type]}" unless %i[bearer api_key basic].include?(scheme.options[:auth_type])
+        end
+      end
+
+      def validate_type_consistency!
+        inputs.each do |input|
+          next if input.respond_to?(:validate)
+
+          raise ArgumentError, "Input '#{input.name}' type does not support validation"
+        end
+
+        outputs.each do |output|
+          next if output.kind == :status
+          next if output.respond_to?(:validate)
+
+          raise ArgumentError, 'Output type does not support validation'
+        end
+      end
+
+      def run_custom_validators(extracted_inputs)
+        custom_validators.each do |validator|
+          validator.call(extracted_inputs)
+        end
+      end
+
+      def validate_input_values(extracted_inputs)
+        validation_errors = collect_input_validation_errors(extracted_inputs)
+        raise ValidationError, build_validation_error_message(validation_errors) if validation_errors.any?
+      end
+
+      def collect_input_validation_errors(extracted_inputs)
+        validation_errors = []
+
+        inputs.each do |input|
+          next unless extracted_inputs.key?(input.name)
+
+          value = extracted_inputs[input.name]
+          result = input.validate(value)
+          next if result[:valid]
+
+          add_input_errors_to_collection(validation_errors, input, result[:errors])
+        end
+
+        validation_errors
+      end
+
+      def add_input_errors_to_collection(validation_errors, input, errors)
+        errors.each do |error|
+          validation_errors << "Input '#{input.name}': #{error}"
+        end
+      end
+
+      def build_validation_error_message(validation_errors)
+        "Request validation failed:\n#{validation_errors.join("\n")}"
+      end
+
+      def build_base_spec
+        {
+          summary: metadata[:summary],
+          description: metadata[:description],
+          tags: Array(metadata[:tags]),
+          parameters: [],
+          responses: {}
+        }
+      end
+
+      def add_parameters_to_spec(spec)
+        inputs.each do |input|
+          next if input.kind == :body
+
+          spec[:parameters] << input.to_openapi_parameter
+        end
+      end
+
+      def add_request_body_to_spec(spec)
+        body_input = inputs.find { |i| i.kind == :body }
+        return unless body_input
+
+        spec[:requestBody] = {
+          required: body_input.required?,
+          content: {
+            'application/json' => {
+              schema: body_input.type.to_json_schema
+            }
+          }
+        }
+      end
+
+      def add_responses_to_spec(spec)
+        outputs.each do |output|
+          next if output.kind == :status
+
+          status_code = find_status_code || 200
+          spec[:responses][status_code.to_s] = output.to_openapi_response
+        end
+      end
+
+      def add_error_responses_to_spec(spec)
+        errors.each do |error|
+          spec[:responses][error[:code].to_s] = error[:output].to_openapi_response
+        end
+      end
+
+      def add_security_to_spec(spec)
+        return unless security_schemes.any?
+
+        spec[:security] = security_schemes.map do |scheme|
+          map_security_scheme_to_openapi(scheme)
+        end
+      end
+
+      def map_security_scheme_to_openapi(scheme)
+        case scheme.options[:auth_type]
+        when :bearer
+          { 'bearerAuth' => [] }
+        when :api_key
+          { 'apiKeyAuth' => [] }
+        when :basic
+          { 'basicAuth' => [] }
+        else
+          {}
+        end
+      end
+
+      def find_status_code
+        status_output = outputs.find { |o| o.kind == :status }
+        status_output&.type
       end
     end
   end

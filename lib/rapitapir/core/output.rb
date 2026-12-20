@@ -39,6 +39,15 @@ module RapiTapir
         end
       end
 
+      # Validate a value, returning a { valid:, errors: } result hash.
+      # Mirrors the result shape of DSL::EnhancedOutput#validate so the
+      # response pipeline can treat both output kinds uniformly.
+      def validate(value)
+        return { valid: true, errors: [] } if valid_type?(value)
+
+        { valid: false, errors: ["Invalid output: expected #{type}"] }
+      end
+
       def integer_type?(value)
         value.is_a?(Integer) || value.is_a?(Float)
       end
