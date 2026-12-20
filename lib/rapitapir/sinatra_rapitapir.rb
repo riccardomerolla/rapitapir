@@ -26,13 +26,6 @@ module RapiTapir
   class SinatraRapiTapir < ::Sinatra::Base
     # Automatically register the RapiTapir extension
     register RapiTapir::Sinatra::Extension
-
-    # Include a helpful message for developers
-    configure :development do
-      puts '🚀 Using RapiTapir::SinatraRapiTapir base class'
-      puts '✨ Enhanced HTTP verb DSL automatically available'
-      puts '🔧 Extension features: health checks, CORS, docs, and more'
-    end
   end
 end
 
