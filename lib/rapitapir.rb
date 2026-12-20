@@ -24,52 +24,31 @@ require_relative 'rapitapir/observability'
 # Authentication & Security components (Phase 2.2)
 require_relative 'rapitapir/auth'
 
-# Server components (optional, only load if needed)
-begin
-  require_relative 'rapitapir/server/rack_adapter'
-  require_relative 'rapitapir/server/path_matcher'
-  require_relative 'rapitapir/server/middleware'
-rescue LoadError
-  # Server dependencies not available
-end
+# Server components
+# (rack, webrick, sinatra, and jwt are hard runtime dependencies per the gemspec;
+# OpenTelemetry is required lazily where it is used)
+require_relative 'rapitapir/server/rack_adapter'
+require_relative 'rapitapir/server/path_matcher'
+require_relative 'rapitapir/server/middleware'
 
-# Framework adapters (optional, only load if framework is available)
-begin
-  if defined?(Sinatra)
-    require_relative 'rapitapir/server/sinatra_adapter'
-    require_relative 'rapitapir/sinatra_rapitapir'
-  end
-rescue LoadError
-  # Sinatra not available
-end
+# Sinatra adapters (Sinatra is a hard runtime dependency)
+require_relative 'rapitapir/server/sinatra_adapter'
+require_relative 'rapitapir/sinatra_rapitapir'
 
-# Rails integration (load unconditionally since Rails apps will define Rails)
-begin
-  require_relative 'rapitapir/server/rails_integration'
-rescue LoadError => e
-  # Rails integration files not available
-  warn "Rails integration not available: #{e.message}" if $DEBUG
-end
+# Rails integration (optional; self-guards and defers loading until Rails is present)
+require_relative 'rapitapir/server/rails_integration'
 
-# OpenAPI and client generation (optional)
-begin
-  require_relative 'rapitapir/openapi/schema_generator'
-  require_relative 'rapitapir/client/generator_base'
-  require_relative 'rapitapir/client/typescript_generator'
-rescue LoadError
-  # OpenAPI or client generation dependencies not available
-end
+# OpenAPI and client generation
+require_relative 'rapitapir/openapi/schema_generator'
+require_relative 'rapitapir/client/generator_base'
+require_relative 'rapitapir/client/typescript_generator'
 
-# Documentation and CLI tools (optional)
-begin
-  require_relative 'rapitapir/docs/markdown_generator'
-  require_relative 'rapitapir/docs/html_generator'
-  require_relative 'rapitapir/cli/command'
-  require_relative 'rapitapir/cli/server'
-  require_relative 'rapitapir/cli/validator'
-rescue LoadError
-  # Documentation or CLI dependencies not available
-end
+# Documentation and CLI tools
+require_relative 'rapitapir/docs/markdown_generator'
+require_relative 'rapitapir/docs/html_generator'
+require_relative 'rapitapir/cli/command'
+require_relative 'rapitapir/cli/server'
+require_relative 'rapitapir/cli/validator'
 
 # RapiTapir - A Ruby library for defining HTTP APIs declaratively
 #
