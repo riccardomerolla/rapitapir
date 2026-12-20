@@ -8,13 +8,13 @@ require_relative 'rapitapir/core/input'
 require_relative 'rapitapir/core/output'
 require_relative 'rapitapir/core/request'
 require_relative 'rapitapir/core/response'
-require_relative 'rapitapir/dsl/endpoint_dsl'
 
-# Enhanced components for Phase 1
-require_relative 'rapitapir/dsl/enhanced_endpoint_dsl'
-require_relative 'rapitapir/server/sinatra_integration'
+# Fluent DSL: one builder, one verb set (Core::Endpoint::HTTP_METHODS)
 require_relative 'rapitapir/dsl/fluent_dsl'
 require_relative 'rapitapir/dsl/http_verbs'
+
+# Enhanced structures: value objects used by the fluent builder
+require_relative 'rapitapir/dsl/enhanced_structures'
 
 # Observability components (Phase 2.1)
 require_relative 'rapitapir/observability'
@@ -139,11 +139,6 @@ module RapiTapir
     Observability.config.health_check.checks.each do |check|
       Observability::HealthCheck.register(check[:name], &check[:check])
     end
-  end
-
-  # Convenience methods for creating endpoints (will be replaced by FluentDSL)
-  def self.endpoint
-    Core::Endpoint.new
   end
 end
 

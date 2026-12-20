@@ -6,67 +6,20 @@ require_relative 'fluent_endpoint_builder'
 # RapiTapir Ruby library for building type-safe HTTP APIs
 # Provides a declarative way to define REST APIs with automatic validation
 module RapiTapir
-  # Fluent DSL for defining HTTP endpoints
-  # Provides chainable methods for declarative API definition
+  # Fluent DSL entry point: RapiTapir.get('/users') and friends.
   #
-  # @example Basic usage
-  #   RapiTapir.get('/users')
-  #     .ok(RapiTapir::Types.array(RapiTapir::Types.hash({"id" => RapiTapir::Types.integer})))
-  #     .summary('Get all users')
-  #     .build
+  # One method per HTTP verb, each returning a DSL::FluentEndpointBuilder
+  # for chainable endpoint definition. The verb list is shared with
+  # Core::Endpoint::HTTP_METHODS so entry points can't drift apart.
   #
-  # @example With parameters
+  # @example
   #   RapiTapir.get('/users/{id}')
   #     .path_param(:id, RapiTapir::Types.integer)
-  #     .ok(RapiTapir::Types.hash({"id" => RapiTapir::Types.integer, "name" => RapiTapir::Types.string}))
+  #     .ok(RapiTapir::Types.hash({ 'id' => RapiTapir::Types.integer }))
   #     .build
-
-  # HTTP GET endpoint
-  # @param path [String] The endpoint path
-  # @return [DSL::FluentEndpointBuilder] Builder for method chaining
-  def self.get(path)
-    DSL::FluentEndpointBuilder.new(:get, path)
-  end
-
-  # HTTP POST endpoint
-  # @param path [String] The endpoint path
-  # @return [DSL::FluentEndpointBuilder] Builder for method chaining
-  def self.post(path)
-    DSL::FluentEndpointBuilder.new(:post, path)
-  end
-
-  # HTTP PUT endpoint
-  # @param path [String] The endpoint path
-  # @return [DSL::FluentEndpointBuilder] Builder for method chaining
-  def self.put(path)
-    DSL::FluentEndpointBuilder.new(:put, path)
-  end
-
-  # HTTP PATCH endpoint
-  # @param path [String] The endpoint path
-  # @return [DSL::FluentEndpointBuilder] Builder for method chaining
-  def self.patch(path)
-    DSL::FluentEndpointBuilder.new(:patch, path)
-  end
-
-  # HTTP DELETE endpoint
-  # @param path [String] The endpoint path
-  # @return [DSL::FluentEndpointBuilder] Builder for method chaining
-  def self.delete(path)
-    DSL::FluentEndpointBuilder.new(:delete, path)
-  end
-
-  # HTTP HEAD endpoint
-  # @param path [String] The endpoint path
-  # @return [DSL::FluentEndpointBuilder] Builder for method chaining
-  def self.head(path)
-    DSL::FluentEndpointBuilder.new(:head, path)
-  end
-
-  # HTTP OPTIONS endpoint
-  # @param path [String] The endpoint path
-  # @return [DSL::FluentEndpointBuilder] Builder for method chaining
-  def self.options(path)
-    DSL::FluentEndpointBuilder.new(:options, path)
+  Core::Endpoint::HTTP_METHODS.each do |http_method|
+    define_singleton_method(http_method) do |path|
+      DSL::FluentEndpointBuilder.new(http_method, path)
+    end
   end
 end

@@ -6,7 +6,6 @@ require 'tempfile'
 require 'webmock/rspec'
 
 RSpec.describe RapiTapir::CLI::Server do
-  include RapiTapir::DSL
 
   let(:test_endpoints_file) { 'spec/fixtures/server_endpoints.rb' }
   let(:temp_dir) { Dir.mktmpdir }
@@ -138,9 +137,9 @@ RSpec.describe RapiTapir::CLI::Server do
         File.write(syntax_error_file, <<~RUBY)
           require 'rapitapir'
 
-          # Syntax error - missing end
-          RapiTapir.get('/users'
-            .out(json_body([{ id: :integer, name: :string }]))
+          # Syntax error - unclosed parenthesis
+          RapiTapir.get('/users')
+            .ok(RapiTapir::Types.hash({ 'id' => RapiTapir::Types.integer })
         RUBY
       end
 

@@ -4,7 +4,6 @@ require 'spec_helper'
 require 'tempfile'
 
 RSpec.describe RapiTapir::Client::TypescriptGenerator do
-  include RapiTapir::DSL
 
   let(:endpoints) do
     [

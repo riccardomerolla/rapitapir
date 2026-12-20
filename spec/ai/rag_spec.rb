@@ -5,7 +5,6 @@ require_relative '../../lib/rapitapir/ai/rag'
 require_relative '../../lib/rapitapir/core/endpoint'
 
 RSpec.describe RapiTapir::AI::RAG do
-  include RapiTapir::DSL
 
   describe 'LLM Providers' do
     describe RapiTapir::AI::RAG::OpenAIProvider do

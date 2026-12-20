@@ -171,7 +171,7 @@ module RapiTapir
       end
 
       def extract_parameter_description(param)
-        (param.options && param.options[:description]) || 'No description'
+        param.description || 'No description'
       end
 
       def generate_request_body_section(endpoint)

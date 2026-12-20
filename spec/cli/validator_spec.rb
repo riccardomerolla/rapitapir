@@ -3,7 +3,6 @@
 require 'spec_helper'
 
 RSpec.describe RapiTapir::CLI::Validator do
-  include RapiTapir::DSL
 
   let(:valid_endpoints) do
     [

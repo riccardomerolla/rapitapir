@@ -4,7 +4,6 @@ require 'spec_helper'
 require 'tempfile'
 
 RSpec.describe RapiTapir::CLI::Command do
-  include RapiTapir::DSL
 
   let(:test_endpoints_file) { 'spec/fixtures/endpoints.rb' }
   let(:temp_dir) { Dir.mktmpdir }
@@ -13,7 +12,6 @@ RSpec.describe RapiTapir::CLI::Command do
     # Create a test endpoints file
     File.write(test_endpoints_file, <<~RUBY)
       require 'rapitapir'
-      include RapiTapir::DSL
 
       RapiTapir.get('/users')
         .ok(RapiTapir::Types.array(RapiTapir::Types.hash({"id" => RapiTapir::Types.integer, "name" => RapiTapir::Types.string})))
@@ -281,7 +279,6 @@ RSpec.describe RapiTapir::CLI::Command do
       before do
         File.write(invalid_endpoints_file, <<~RUBY)
           require 'rapitapir'
-          include RapiTapir::DSL
 
           # Endpoint without output definition (missing .ok() and .build())
           endpoints = [

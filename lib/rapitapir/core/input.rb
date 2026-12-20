@@ -33,6 +33,10 @@ module RapiTapir
         !options[:optional]
       end
 
+      def description
+        options[:description]
+      end
+
       def optional?
         !!options[:optional]
       end

@@ -3,7 +3,6 @@
 require 'spec_helper'
 
 RSpec.describe 'Phase 3 Integration Tests' do
-  include RapiTapir::DSL
 
   let(:test_endpoints) do
     [
@@ -117,7 +116,6 @@ RSpec.describe 'Phase 3 Integration Tests' do
       FileUtils.mkdir_p('spec/tmp')
       File.write(temp_endpoints_file, <<~RUBY)
         require 'rapitapir'
-        include RapiTapir::DSL
 
         RapiTapir.get('/users')
           .ok(RapiTapir::Types.array(RapiTapir::Types.hash({"id" => RapiTapir::Types.integer, "name" => RapiTapir::Types.string})))
@@ -242,7 +240,6 @@ RSpec.describe 'Phase 3 Integration Tests' do
       endpoints_file = File.join(temp_dir, 'api_endpoints.rb')
       File.write(endpoints_file, <<~RUBY)
         require 'rapitapir'
-        include RapiTapir::DSL
 
         RapiTapir.get('/api/v1/users')
           .query(:page, :integer, required: false)

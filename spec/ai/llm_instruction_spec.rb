@@ -5,7 +5,6 @@ require 'rapitapir/ai/llm_instruction'
 require 'tmpdir'
 
 RSpec.describe RapiTapir::AI::LLMInstruction::Generator do
-  include RapiTapir::DSL
 
   let(:endpoint) do
     RapiTapir.post('/orders/:id')

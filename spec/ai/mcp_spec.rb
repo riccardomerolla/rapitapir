@@ -5,7 +5,6 @@ require_relative '../../lib/rapitapir/ai/mcp'
 require_relative '../../lib/rapitapir/core/endpoint'
 
 RSpec.describe RapiTapir::AI::MCP do
-  include RapiTapir::DSL
 
   describe 'Exporter' do
     let(:endpoints) do
