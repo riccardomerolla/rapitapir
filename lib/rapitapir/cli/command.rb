@@ -3,11 +3,15 @@
 require 'optparse'
 require 'fileutils'
 require 'json'
+require_relative 'endpoint_loader'
+require_relative 'ai_coordinator'
 
 module RapiTapir
   module CLI
     # Command-line interface for RapiTapir operations
-    # Provides commands for generating OpenAPI specs, clients, and documentation
+    #
+    # Owns argument parsing and dispatch only. Endpoint loading lives in
+    # EndpointLoader and the `ai` subcommand tree in AICoordinator.
     class Command
       attr_reader :options
 
@@ -19,6 +23,7 @@ module RapiTapir
           format: 'json',
           config: {}
         }
+        @endpoint_loader = EndpointLoader.new
       end
 
       def run
@@ -44,9 +49,9 @@ module RapiTapir
         when 'serve'
           run_serve(@args)
         when 'validate'
-          run_validate(@args)
+          run_validate
         when 'ai'
-          run_ai(@args)
+          AICoordinator.new(options: @options, loader: @endpoint_loader).run(@args)
         when 'version'
           puts "RapiTapir version #{RapiTapir::VERSION}"
         when 'help', nil
@@ -154,6 +159,23 @@ module RapiTapir
         end
       end
 
+      private
+
+      def require_input!
+        return if @options[:input]
+
+        puts 'Error: --endpoints is required'
+        exit 1
+      end
+
+      def require_input_and_output!
+        require_input!
+        return if @options[:output]
+
+        puts 'Error: --output is required'
+        exit 1
+      end
+
       def run_generate(args)
         type = args.shift
         unless type
@@ -197,13 +219,10 @@ module RapiTapir
         server.start
       end
 
-      def run_validate(_args)
-        unless @options[:input]
-          puts 'Error: --endpoints is required'
-          exit 1
-        end
+      def run_validate
+        require_input!
 
-        endpoints = load_endpoints(@options[:input])
+        endpoints = @endpoint_loader.load(@options[:input])
         require_relative 'validator'
         validator = CLI::Validator.new(endpoints)
 
@@ -226,7 +245,7 @@ module RapiTapir
 
         case type
         when 'mcp'
-          export_mcp
+          generate_mcp
         else
           puts "Error: Unknown export type: #{type}"
           puts 'Available types: mcp'
@@ -235,28 +254,16 @@ module RapiTapir
       end
 
       def generate_openapi
-        validate_openapi_options
+        require_input_and_output!
 
         begin
-          endpoints = load_endpoints(@options[:input])
+          endpoints = @endpoint_loader.load(@options[:input])
           generator = create_openapi_generator(endpoints)
           content = generate_openapi_content(generator)
           save_openapi_output(content)
         rescue StandardError => e
           handle_openapi_error(e)
         end
-      end
-
-      def validate_openapi_options
-        unless @options[:input]
-          puts 'Error: --endpoints is required'
-          exit 1
-        end
-
-        return if @options[:output]
-
-        puts 'Error: --output is required'
-        exit 1
       end
 
       def create_openapi_generator(endpoints)
@@ -311,24 +318,12 @@ module RapiTapir
       end
 
       def generate_client(client_type)
-        validate_client_options
+        require_input_and_output!
 
-        endpoints = load_endpoints(@options[:input])
+        endpoints = @endpoint_loader.load(@options[:input])
         generator, extension = create_client_generator(client_type, endpoints)
         content = generator.generate
         save_client_output(content, client_type, extension)
-      end
-
-      def validate_client_options
-        unless @options[:input]
-          puts 'Error: --endpoints is required'
-          exit 1
-        end
-
-        return if @options[:output]
-
-        puts 'Error: --output is required'
-        exit 1
       end
 
       def create_client_generator(client_type, endpoints)
@@ -374,24 +369,12 @@ module RapiTapir
       end
 
       def generate_docs(docs_type)
-        validate_docs_options
+        require_input_and_output!
 
-        endpoints = load_endpoints(@options[:input])
+        endpoints = @endpoint_loader.load(@options[:input])
         generator, extension = create_docs_generator(docs_type, endpoints)
         content = generator.generate
         save_docs_output(content, docs_type, extension)
-      end
-
-      def validate_docs_options
-        unless @options[:input]
-          puts 'Error: --endpoints is required'
-          exit 1
-        end
-
-        return if @options[:output]
-
-        puts 'Error: --output is required'
-        exit 1
       end
 
       def create_docs_generator(docs_type, endpoints)
@@ -466,455 +449,19 @@ module RapiTapir
       end
 
       def generate_mcp
-        validate_mcp_options
+        require_input!
 
-        endpoints = load_endpoints(@options[:input])
+        endpoints = @endpoint_loader.load(@options[:input])
         require_relative '../ai/mcp'
         exporter = RapiTapir::AI::MCP::Exporter.new(endpoints)
         content = JSON.pretty_generate(exporter.as_mcp_context)
         save_mcp_output(content)
       end
 
-      def export_mcp
-        generate_mcp
-      end
-
-      def validate_mcp_options
-        return if @options[:input]
-
-        puts 'Error: --endpoints is required'
-        exit 1
-      end
-
       def save_mcp_output(content)
         output_file = @options[:output] || 'mcp-context.json'
         File.write(output_file, content)
         puts "MCP context exported to #{output_file}"
-      end
-
-      def load_endpoints(file_path)
-        raise "Input file not found: #{file_path}" unless File.exist?(file_path)
-
-        prepare_loading_environment(file_path) do
-          content = File.read(file_path)
-          load_endpoints_from_content(content, file_path) || load_endpoints_fallback(file_path)
-        end
-      end
-
-      def prepare_loading_environment(file_path)
-        # Store original state
-        original_endpoints = RapiTapir.instance_variable_get(:@endpoints) || []
-        original_load_path = $LOAD_PATH.dup
-
-        # Add the file's directory to load path for relative requires
-        file_dir = File.dirname(File.expand_path(file_path))
-        $LOAD_PATH.unshift(file_dir) unless $LOAD_PATH.include?(file_dir)
-
-        RapiTapir.instance_variable_set(:@endpoints, [])
-
-        begin
-          yield
-        rescue SyntaxError => e
-          raise "Syntax error in #{file_path}: #{e.message}"
-        ensure
-          RapiTapir.instance_variable_set(:@endpoints, original_endpoints)
-          $LOAD_PATH.replace(original_load_path)
-        end
-      end
-
-      def load_endpoints_from_content(content, file_path)
-        return nil unless content.match?(/(\w+_api|\w+_endpoints|\wendpoints\w*)\s*=\s*\[/)
-
-        file_dir = File.dirname(File.expand_path(file_path))
-        Dir.chdir(file_dir) do
-          # Execute the file content using load instead of eval for safety
-          # rubocop:disable-next Security/Eval
-          eval(content, TOPLEVEL_BINDING, file_path)
-        end
-
-        find_endpoints_in_variables(content)
-      end
-
-      def find_endpoints_in_variables(content)
-        # Try instance variables
-        endpoints = find_endpoints_in_instance_variables
-        return endpoints if endpoints
-
-        # Try global variables
-        endpoints = find_endpoints_in_global_variables
-        return endpoints if endpoints
-
-        # Try content-matched variables
-        find_endpoints_in_content_variables(content)
-      end
-
-      def find_endpoints_in_instance_variables
-        main_obj = TOPLEVEL_BINDING.eval('self')
-        endpoints_var = main_obj.instance_variables.find do |var|
-          var.to_s.include?('api') || var.to_s.include?('endpoint')
-        end
-
-        return nil unless endpoints_var
-
-        endpoints = main_obj.instance_variable_get(endpoints_var)
-        normalize_endpoints_array(endpoints)
-      end
-
-      def find_endpoints_in_global_variables
-        global_endpoints_var = global_variables.find do |var|
-          var.to_s.include?('api') || var.to_s.include?('endpoint')
-        end
-
-        return nil unless global_endpoints_var
-
-        # rubocop:disable-next Security/Eval
-        endpoints = eval(global_endpoints_var.to_s)
-        normalize_endpoints_array(endpoints)
-      end
-
-      def find_endpoints_in_content_variables(content)
-        var_match = content.match(/(\w+_api|\w+_endpoints|\wendpoints\w*)\s*=/)
-        return nil unless var_match
-
-        var_name = var_match[1]
-        begin
-          # rubocop:disable Security/Eval
-          endpoints = eval(var_name, TOPLEVEL_BINDING)
-          # rubocop:enable Security/Eval
-          normalize_endpoints_array(endpoints)
-        rescue NameError
-          nil
-        end
-      end
-
-      def normalize_endpoints_array(endpoints)
-        return nil unless endpoints
-
-        endpoints = [endpoints] unless endpoints.is_a?(Array)
-        endpoints.flatten.compact
-      end
-
-      def load_endpoints_fallback(file_path)
-        # Fallback: try loading the file normally
-        load File.expand_path(file_path)
-        endpoints = RapiTapir.instance_variable_get(:@endpoints) || []
-
-        if endpoints.empty?
-          error_msg = "No endpoints found in #{file_path}. " \
-                      'Make sure the file defines endpoints in a variable ' \
-                      "containing 'api' or 'endpoints' in its name."
-          raise error_msg
-        end
-
-        endpoints
-      end
-
-      def run_ai(args)
-        subcommand = args.shift
-
-        case subcommand
-        when 'rag'
-          run_ai_rag(args)
-        when 'query'
-          run_ai_query(args)
-        when 'llm'
-          run_ai_llm(args)
-        when 'help', nil
-          puts ai_help
-        else
-          puts "Unknown AI subcommand: #{subcommand}"
-          puts ai_help
-          exit 1
-        end
-      end
-
-      def run_ai_rag(args)
-        command = args.shift
-
-        case command
-        when 'test'
-          run_rag_test(args)
-        when 'setup'
-          run_rag_setup(args)
-        else
-          puts 'RAG subcommands: test, setup'
-          exit 1
-        end
-      end
-
-      def run_rag_test(args)
-        unless @options[:input]
-          puts 'Error: --endpoints is required'
-          exit 1
-        end
-
-        endpoints = load_endpoints(@options[:input])
-
-        # Find RAG-enabled endpoints
-        rag_endpoints = endpoints.select(&:rag_inference?)
-
-        if rag_endpoints.empty?
-          puts "No RAG-enabled endpoints found in #{@options[:input]}"
-          puts 'Add .rag_inference to your endpoints to enable RAG capabilities'
-          exit 1
-        end
-
-        require_relative '../ai/rag'
-
-        puts 'Testing RAG functionality...'
-        puts "Found #{rag_endpoints.size} RAG-enabled endpoint(s):"
-
-        rag_endpoints.each do |endpoint|
-          puts "  #{endpoint.method} #{endpoint.path}"
-          config = endpoint.rag_config
-
-          # Create pipeline and test
-          pipeline = RapiTapir::AI::RAG::Pipeline.new(
-            llm: config[:llm] || :openai,
-            retrieval: config[:retrieval] || :memory,
-            config: config[:config] || {}
-          )
-
-          test_query = args.first || 'What can this API do?'
-          result = pipeline.process(test_query)
-
-          puts "    Query: #{test_query}"
-          puts "    Answer: #{result[:answer][0..100]}#{'...' if result[:answer].length > 100}"
-          puts "    Sources: #{result[:sources].size} document(s)"
-          puts
-        end
-      end
-
-      def run_rag_setup(_args)
-        puts 'Setting up RAG configuration...'
-
-        config_template = {
-          rag: {
-            llm: {
-              provider: 'openai',
-              api_key: 'your-openai-api-key'
-            },
-            retrieval: {
-              backend: 'memory',
-              documents_path: './docs/**/*.md'
-            }
-          }
-        }
-
-        config_file = 'rapitapir_ai.json'
-
-        if File.exist?(config_file)
-          puts "Configuration file #{config_file} already exists"
-          exit 1
-        end
-
-        File.write(config_file, JSON.pretty_generate(config_template))
-        puts "Created #{config_file}"
-        puts 'Please update the configuration with your API keys and document paths'
-      end
-
-      def run_ai_query(args)
-        query = args.join(' ')
-
-        if query.empty?
-          puts 'Usage: rapitapir ai query <your question>'
-          exit 1
-        end
-
-        unless @options[:input]
-          puts 'Error: --endpoints is required'
-          exit 1
-        end
-
-        endpoints = load_endpoints(@options[:input])
-
-        # Export MCP context for the query
-        require_relative '../ai/mcp'
-        exporter = RapiTapir::AI::MCP::Exporter.new(endpoints)
-        context = exporter.as_mcp_context
-
-        puts 'API Context for AI Agents:'
-        puts '========================='
-        puts
-        puts "Query: #{query}"
-        puts
-        puts 'Available Endpoints:'
-        if context && context[:endpoints]
-          context[:endpoints].each do |ep|
-            puts "  #{ep[:method]} #{ep[:path]} - #{ep[:summary]}"
-          end
-        else
-          puts '  No endpoints found'
-        end
-        puts
-        puts 'This context can be used by AI agents to understand your API structure.'
-      end
-
-      def run_ai_llm(args)
-        command = args.shift
-
-        case command
-        when 'generate'
-          run_llm_generate(args)
-        when 'export'
-          run_llm_export(args)
-        when 'test'
-          run_llm_test(args)
-        else
-          puts 'LLM subcommands: generate, export, test'
-          exit 1
-        end
-      end
-
-      def run_llm_generate(_args)
-        unless @options[:input]
-          puts 'Error: --endpoints is required'
-          exit 1
-        end
-
-        endpoints = load_endpoints(@options[:input])
-
-        # Find LLM instruction-enabled endpoints
-        llm_endpoints = endpoints.select(&:llm_instruction?)
-
-        if llm_endpoints.empty?
-          puts "No LLM instruction-enabled endpoints found in #{@options[:input]}"
-          puts 'Add .llm_instruction(purpose: :validation) to your endpoints to enable LLM instruction generation'
-          exit 1
-        end
-
-        require_relative '../ai/llm_instruction'
-
-        puts 'Generating LLM instructions...'
-        puts "Found #{llm_endpoints.size} LLM instruction-enabled endpoint(s):"
-
-        generator = RapiTapir::AI::LLMInstruction::Generator.new(llm_endpoints)
-        instructions = generator.generate_all_instructions
-
-        instructions[:instructions].each do |instruction|
-          puts "\n#{'=' * 60}"
-          puts "#{instruction[:method]} #{instruction[:path]} (#{instruction[:purpose]})"
-          puts '=' * 60
-          puts instruction[:instruction]
-        end
-
-        puts "\n#{'=' * 60}"
-        puts "Generated #{instructions[:instructions].size} LLM instructions"
-      end
-
-      def run_llm_export(args)
-        format = args.shift || 'json'
-        output_file = @options[:output]
-
-        unless @options[:input]
-          puts 'Error: --endpoints is required'
-          exit 1
-        end
-
-        endpoints = load_endpoints(@options[:input])
-        llm_endpoints = endpoints.select(&:llm_instruction?)
-
-        if llm_endpoints.empty?
-          puts 'No LLM instruction-enabled endpoints found'
-          exit 1
-        end
-
-        require_relative '../ai/llm_instruction'
-
-        generator = RapiTapir::AI::LLMInstruction::Generator.new(llm_endpoints)
-        instructions = generator.generate_all_instructions
-        exporter = RapiTapir::AI::LLMInstruction::Exporter.new(instructions)
-
-        case format.downcase
-        when 'json'
-          output = exporter.to_json
-          extension = '.json'
-        when 'yaml', 'yml'
-          output = exporter.to_yaml
-          extension = '.yml'
-        when 'markdown', 'md'
-          output = exporter.to_markdown
-          extension = '.md'
-        when 'prompts'
-          if output_file
-            puts exporter.to_prompt_files(output_file)
-            return
-          else
-            puts 'Error: --output directory is required for prompts format'
-            exit 1
-          end
-        else
-          puts "Error: Unsupported format '#{format}'. Supported: json, yaml, markdown, prompts"
-          exit 1
-        end
-
-        if output_file
-          output_file += extension unless output_file.end_with?(extension)
-          File.write(output_file, output)
-          puts "LLM instructions exported to #{output_file}"
-        else
-          puts output
-        end
-      end
-
-      def run_llm_test(args)
-        purpose = args.shift
-
-        unless purpose
-          puts 'Usage: rapitapir ai llm test <purpose>'
-          puts 'Available purposes: validation, transformation, analysis, documentation, testing, completion'
-          exit 1
-        end
-
-        unless @options[:input]
-          puts 'Error: --endpoints is required'
-          exit 1
-        end
-
-        endpoints = load_endpoints(@options[:input])
-        llm_endpoints = endpoints.select(&:llm_instruction?)
-
-        if llm_endpoints.empty?
-          puts 'No LLM instruction-enabled endpoints found'
-          exit 1
-        end
-
-        require_relative '../ai/llm_instruction'
-
-        puts "Testing LLM instruction generation for purpose: #{purpose}"
-        puts
-
-        generator = RapiTapir::AI::LLMInstruction::Generator.new(llm_endpoints)
-
-        llm_endpoints.each do |endpoint|
-          config = endpoint.llm_instruction_config.dup
-          config[:purpose] = purpose.to_sym
-
-          begin
-            instruction = generator.generate_instruction(endpoint, config)
-            puts "✅ #{endpoint.method&.upcase} #{endpoint.path}"
-            puts "   Purpose: #{instruction[:purpose]}"
-            puts "   Length: #{instruction[:instruction].length} characters"
-            puts
-          rescue StandardError => e
-            puts "❌ #{endpoint.method&.upcase} #{endpoint.path}"
-            puts "   Error: #{e.message}"
-            puts
-          end
-        end
-      end
-
-      def ai_help
-        <<~HELP
-          AI Commands:
-            rapitapir ai rag test [query]       - Test RAG functionality on your API
-            rapitapir ai rag setup             - Create RAG configuration template
-            rapitapir ai query <question>       - Get AI-ready context for a query
-            rapitapir ai llm generate           - Generate LLM instructions from endpoints
-            rapitapir ai llm export [format]    - Export LLM instructions (json, yaml, markdown, prompts)
-            rapitapir ai llm test <purpose>     - Test LLM instruction generation for a purpose
-            rapitapir ai help                   - Show this help
-        HELP
       end
     end
   end

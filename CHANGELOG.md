@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- 🏗️ **Deepened the CLI**: `CLI::Command` (921 lines) is now parsing and dispatch only (~470). The endpoint-file loading machinery moved to `CLI::EndpointLoader` — one method, `#load(path) → endpoints`, hiding the eval-based discovery, registry isolation, and load-path juggling — with its own direct spec. The `ai` subcommand tree moved to `CLI::AICoordinator`. Duplicated option checks collapsed into `require_input!` / `require_input_and_output!`
 - 🎯 **Collapsed the DSL cluster to a single entry surface**: the fluent builder (`RapiTapir.get('/x')` / `GET('/x')`) is now the only way to construct endpoints. `RapiTapir.endpoint`, the standalone `DSL` helper methods (`query`, `json_body`, …), and the `EnhancedEndpointDSL` mixin are removed
 - 🔁 **Verb methods are generated** from the single `Core::Endpoint::HTTP_METHODS` list in both `fluent_dsl` and `HTTPVerbs` — the entry points can no longer drift apart
 - 📝 **`Core::Input` exposes `description`** (mirroring `EnhancedInput`), so docs generators read one attribute name across input kinds
