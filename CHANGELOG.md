@@ -5,7 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [3.0.0] - 2026-12-20
+
+### ⚠️ Breaking changes
+
+- Removed the `Enhanced*` fork family and legacy DSL helpers from the public API: `Core::EnhancedEndpoint`, `Server::EnhancedRackAdapter`, `Server::SinatraIntegration`, `RapiTapir.endpoint`, `RapiTapir::DSL::EndpointDSL` helper methods, and the `EnhancedEndpointDSL` mixin. Code targeting these should move to the unified `Core::Endpoint` / `Server::RackAdapter` and the fluent builder (`RapiTapir.get` / `GET`), which are now the only construction paths
 
 ### Changed
 - 🏗️ **Deepened the CLI**: `CLI::Command` (921 lines) is now parsing and dispatch only (~470). The endpoint-file loading machinery moved to `CLI::EndpointLoader` — one method, `#load(path) → endpoints`, hiding the eval-based discovery, registry isolation, and load-path juggling — with its own direct spec. The `ai` subcommand tree moved to `CLI::AICoordinator`. Duplicated option checks collapsed into `require_input!` / `require_input_and_output!`
@@ -136,5 +140,6 @@ This release introduces the **SinatraRapiTapir** base class, providing the clean
 - **Code Quality**: Professional codebase following Ruby best practices
 - **Developer Experience**: Clean inheritance syntax with automatic feature setup
 
-[Unreleased]: https://github.com/riccardomerolla/rapitapir/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/riccardomerolla/rapitapir/compare/v3.0.0...HEAD
+[3.0.0]: https://github.com/riccardomerolla/rapitapir/releases/tag/v3.0.0
 [0.1.0]: https://github.com/riccardomerolla/rapitapir/releases/tag/v0.1.0
